@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Respiratory Examination Simulator</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--muted:#5b6578;--line:#dfe3ea;--accent:#2a6fd6;--red:#d43d3d;--green:#1d9a5f;--amber:#c98a12;--purple:#7a4fd0;
+--lung:#f4a6b4;--lungedge:#c9707f;--cav:#fbeef0;--skin:#f1c8a8;--skinedge:#c99a7a;--bone:#cfc4b8;--zone:rgba(42,111,214,.16);--zoneedge:rgba(42,111,214,.55)}
+body.dark{--bg:#12151c;--card:#1b2029;--ink:#e8ecf3;--muted:#9aa4b6;--line:#2d3442;--accent:#5c9bff;--lung:#d98a99;--lungedge:#a85a69;--cav:#2a2228;--skin:#c9a083;--skinedge:#a07a5e;--bone:#6b625a;--zone:rgba(92,155,255,.18);--zoneedge:rgba(92,155,255,.6)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0 auto 0 0}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;min-height:40px}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.big{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+.vol{display:flex;align-items:center;gap:6px;font-size:13px}
+.vol input{width:90px}
+.wrap{max-width:1180px;margin:0 auto;padding:10px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.bar .lab{font-size:12px;color:var(--muted);font-weight:700;margin-right:4px}
+.chip{border-radius:999px;padding:7px 12px;font-size:14px}
+.chip[data-c="normal"].on{background:#1d9a5f;border-color:#1d9a5f}
+.opt{font-size:13px;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px dashed var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;position:relative;min-width:0}
+.panel h2{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h2 .sp{margin-left:auto}
+svg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none}
+#steth{touch-action:none}
+.zone{fill:var(--zone);stroke:var(--zoneedge);stroke-width:1.5;cursor:pointer;transition:fill .2s}
+.zone:hover{fill:rgba(42,111,214,.3)}
+.zone.sel{fill:rgba(201,138,18,.35);stroke:var(--amber);stroke-width:3}
+.zone.done{stroke-dasharray:4 3}
+.zlab{font-size:9px;fill:var(--muted);pointer-events:none;text-anchor:middle}
+.chk{font-size:12px;fill:var(--green);pointer-events:none;font-weight:700}
+.lungwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.lungwrap.compare{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.lcap{font-size:12px;font-weight:700;text-align:center;margin:2px 0}
+.lungfill{fill:var(--lung);stroke:var(--lungedge);stroke-width:2}
+.cavity{fill:var(--cav);stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.ltxt{font-size:10px;fill:var(--ink)}
+.phase{height:22px;border-radius:8px;background:var(--line);position:relative;overflow:hidden;margin-top:6px;font-size:11px;font-weight:700}
+.phase .ins{position:absolute;left:0;top:0;bottom:0;background:rgba(29,154,95,.35);display:flex;align-items:center;justify-content:center}
+.phase .exp{position:absolute;top:0;bottom:0;right:0;background:rgba(42,111,214,.28);display:flex;align-items:center;justify-content:center}
+.phase .cur{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
+.meta{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+.cover{position:absolute;inset:34px 10px 10px 10px;background:repeating-linear-gradient(45deg,var(--card),var(--card) 10px,var(--bg) 10px,var(--bg) 20px);border-radius:12px;display:none;align-items:center;justify-content:center;text-align:center;font-weight:700;padding:20px;z-index:3}
+.quizon .cover{display:flex}.revealed .cover{display:none!important}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.tabs button{flex:1 1 120px;font-weight:700}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:700px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;border-left:5px solid var(--accent)}
+.card.why{border-left-color:var(--purple)}
+.card h3{margin:0 0 6px;font-size:15px}
+.card .row{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.card .row b{min-width:118px;color:var(--muted);font-weight:600}
+.danger{color:var(--red);font-weight:700}.ok{color:var(--green);font-weight:700}
+.tip{border-bottom:1px dotted var(--muted);cursor:help;position:relative}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:120%;width:240px;max-width:70vw;background:var(--ink);color:var(--bg);font-size:12px;font-weight:400;padding:7px 9px;border-radius:8px;z-index:30;line-height:1.35}
+canvas{width:100%;height:70px;background:#0d1a12;border-radius:10px;display:block}
+.scopecap{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.prog{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.prog>div{height:100%;background:var(--green);width:0;transition:width .3s}
+.checklist{font-size:12px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:8px}
+.quizbox{display:none;background:var(--card);border:2px solid var(--amber);border-radius:14px;padding:12px;margin-top:10px}
+.quizon .quizbox{display:block}
+.quizon .condbar .chip,.quizon #cmpBtn,.quizon .optwrap{display:none}
+.mystery{display:none;font-weight:700;color:var(--amber)}
+.quizon .mystery{display:inline}
+.dx{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.result{margin-top:8px;font-size:14px}
+table.sum{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}
+table.sum td,table.sum th{border:1px solid var(--line);padding:4px 6px;text-align:left}
+details{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+summary{font-weight:700;cursor:pointer}
+.lib{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lib button{font-size:13px}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 10px 30px}
+.startov{position:fixed;inset:0;background:rgba(10,14,20,.6);display:flex;align-items:center;justify-content:center;z-index:50}
+.startov .box{background:var(--card);padding:22px;border-radius:16px;max-width:360px;text-align:center}
+.startov .box p{font-size:14px;color:var(--muted)}
+@keyframes tap{0%{transform:translateY(-16px)}40%{transform:translateY(0)}100%{transform:translateY(-16px)}}
+.plexor.go{animation:tap .35s ease-out}
+@keyframes rip{0%{r:4;opacity:.9}100%{r:38;opacity:0}}
+.ripple.go{animation:rip .6s ease-out}
+@keyframes fr{0%{r:8;opacity:var(--o)}100%{r:34;opacity:0}}
+.frem circle.r{animation:fr 1s linear infinite;fill:none;stroke:var(--amber);stroke-width:2.5}
+.frem circle.r2{animation-delay:.33s}.frem circle.r3{animation-delay:.66s}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+</style>
+</head>
+<body>
+<div class="startov" id="startOv"><div class="box"><h2 style="margin-top:0">🫁 Respiratory Examination Simulator</h2><p>Browsers block audio until you click. Tap below to turn on the synthesized chest sounds (headphones recommended).</p><button class="big" id="startBtn">🔊 Click to enable sound</button><p style="margin-bottom:0"><button id="noSnd" style="min-height:32px;font-size:13px">Continue without sound</button></p></div></div>
+
+<header>
+  <h1>🫁 Respiratory Examination Simulator</h1>
+  <button id="sndBtn">🔇 Enable sound</button>
+  <span class="vol">🔉<input type="range" id="vol" min="0" max="1" step="0.01" value="0.7" aria-label="Volume"></span>
+  <button id="muteBtn">Mute</button>
+  <button id="themeBtn">🌓</button>
+</header>
+
+<div class="wrap" id="app">
+  <div class="bar condbar"><span class="lab">CONDITION</span><span class="mystery">🕵️ Mystery patient: examine and diagnose</span></div>
+  <div class="bar">
+    <button id="cmpBtn">⚖ Compare with Normal</button>
+    <button id="quizBtn">🎯 Quiz mode</button>
+    <span class="optwrap"><label class="opt" id="sevWrap" style="display:none"><input type="checkbox" id="sev"> <span id="sevLab"></span></label></span>
+    <span class="opt" id="hearWrap" style="display:none">Hear: <button id="hearCond" class="on" style="min-height:30px;padding:3px 8px">Condition</button><button id="hearNorm" style="min-height:30px;padding:3px 8px">Normal</button></span>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Patient <button id="viewF" class="on" style="min-height:32px;padding:4px 10px">Front</button><button id="viewB" style="min-height:32px;padding:4px 10px">Back</button><span class="sp" id="zoneName" style="font-size:12px;color:var(--muted)">Tap a chest zone</span></h2>
+      <svg id="torso" viewBox="0 0 300 370" aria-label="Patient torso with clickable zones"></svg>
+      <canvas id="scope" width="600" height="140"></canvas>
+      <div id="quick" style="font-size:13px;font-weight:700;margin:6px 0;min-height:18px"></div><div class="scopecap"><span>📈 Live waveform (what reaches your ears)</span><span id="scopeLab">silent</span></div>
+    </div>
+    <div class="panel" id="lungPanel">
+      <h2>Inside the chest (live)<span class="sp" style="font-size:11px;color:var(--muted)">pink = healthy lung · dark red = consolidation · blue = fluid · black = air</span></h2>
+      <div class="cover">🔒 Internal view hidden.<br>Examine the patient, then make your diagnosis below.</div>
+      <div class="lungwrap" id="lungWrap"></div>
+      <div class="phase" id="phase"><div class="ins" id="phIns">INSPIRATION</div><div class="exp" id="phExp">EXPIRATION</div><div class="cur" id="phCur"></div></div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-t="insp" class="on">👁 Inspection</button>
+    <button data-t="palp">✋ Palpation</button>
+    <button data-t="perc">🥁 Percussion</button>
+    <button data-t="ausc">🩺 Auscultation</button>
+  </div>
+  <div class="sub" id="sub"></div>
+  <div class="cards">
+    <div class="card" id="findCard"></div>
+    <div class="card why" id="whyCard"></div>
+  </div>
+  <div class="panel" style="margin-top:10px">
+    <h2>Examination checklist <span class="sp" id="progTxt" style="font-size:12px;color:var(--muted)"></span></h2>
+    <div class="prog"><div id="progBar"></div></div>
+    <div class="checklist" id="checklist"></div>
+  </div>
+
+  <div class="quizbox" id="quizBox">
+    <b>🎯 What is your diagnosis?</b> <span id="score" style="float:right;font-weight:700"></span>
+    <div class="dx" id="dx"></div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <details>
+    <summary>🎧 Sound library: hear each sound on its own</summary>
+    <div class="lib" id="lib"></div>
+    <p class="hint">Each button plays one breath cycle or one sound. Real recordings vary; these are simplified teaching sounds.</p>
+  </details>
+  <details>
+    <summary>📋 Findings table (all conditions)</summary>
+    <div style="overflow-x:auto"><table class="sum" id="sumTable"></table></div>
+  </details>
+</div>
+<footer>For educational purposes only; not for clinical diagnosis. Sounds are synthesized approximations.</footer>
+
+<script>
+"use strict";
+/* ---------------- DATA ---------------- */
+var ORDER=["normal","pneumonia","copd","asthma","effusion","ptx","fibrosis","edema","atel"];
+var C={
+ normal:{name:"Normal",ins:1.5,exp:2.8,depth:1,r:1,l:1},
+ pneumonia:{name:"Pneumonia",ins:0.9,exp:1.4,depth:0.6,r:0.55,l:1},
+ copd:{name:"COPD / Emphysema",ins:0.9,exp:2.1,depth:0.35,r:1,l:1},
+ asthma:{name:"Asthma",ins:0.8,exp:1.7,depth:0.5,r:1,l:1},
+ effusion:{name:"Pleural Effusion",ins:1.0,exp:1.7,depth:0.7,r:0.35,l:1},
+ ptx:{name:"Pneumothorax",ins:0.9,exp:1.4,depth:0.65,r:0.15,l:1},
+ fibrosis:{name:"Pulmonary Fibrosis",ins:0.9,exp:1.5,depth:0.45,r:1,l:1},
+ edema:{name:"Pulmonary Edema",ins:0.9,exp:1.4,depth:0.55,r:1,l:1},
+ atel:{name:"Atelectasis (collapse)",ins:1.1,exp:1.9,depth:0.7,r:0.45,l:1}
+};
+var SUM={
+ normal:["Equal","Central","Normal","Resonant","Vesicular","None"],
+ pneumonia:["↓ affected side","Central","↑","Dull","Bronchial","Coarse crackles, ↑ vocal resonance"],
+ copd:["↓ bilateral","Central","↓","Hyper-resonant","↓, prolonged expiration","Wheeze"],
+ asthma:["↓","Central","Normal/↓","Normal/hyper-resonant","Prolonged expiration","Polyphonic wheeze"],
+ effusion:["↓ affected side","Away if large","↓","Stony dull","↓/absent","Bronchial breathing at upper edge"],
+ ptx:["↓ affected side","Away if tension","↓","Hyper-resonant","Absent","None"],
+ fibrosis:["↓ bilateral","Central","Normal/↑","Dullish","Vesicular/bronchial","Fine “Velcro” crackles"],
+ edema:["Reduced","Central","Normal/↓","Dull at bases","↓ at bases","Bibasal fine crackles"],
+ atel:["↓ affected side","Toward the lesion","↓","Dull","↓/absent","None"]
+};
+var ZONES=[
+ {id:"F_RU",v:"f",side:"R",lvl:"upper",x:112,y:120,n:"Right upper (front)"},
+ {id:"F_LU",v:"f",side:"L",lvl:"upper",x:188,y:120,n:"Left upper (front)"},
+ {id:"F_RM",v:"f",side:"R",lvl:"middle",x:110,y:172,n:"Right middle (front)"},
+ {id:"F_LM",v:"f",side:"L",lvl:"middle",x:190,y:172,n:"Left middle (front)"},
+ {id:"F_RL",v:"f",side:"R",lvl:"lower",x:112,y:230,n:"Right lower (front)"},
+ {id:"F_LL",v:"f",side:"L",lvl:"lower",x:188,y:230,n:"Left lower (front)"},
+ {id:"F_RAX",v:"f",side:"R",lvl:"middle",x:58,y:186,n:"Right axilla"},
+ {id:"F_LAX",v:"f",side:"L",lvl:"middle",x:242,y:186,n:"Left axilla"},
+ {id:"B_LU",v:"b",side:"L",lvl:"upper",x:108,y:112,n:"Left upper (back)"},
+ {id:"B_RU",v:"b",side:"R",lvl:"upper",x:192,y:112,n:"Right upper (back)"},
+ {id:"B_LM",v:"b",side:"L",lvl:"middle",x:120,y:178,n:"Left middle (back)"},
+ {id:"B_RM",v:"b",side:"R",lvl:"middle",x:180,y:178,n:"Right middle (back)"},
+ {id:"B_LL",v:"b",side:"L",lvl:"lower",x:108,y:248,n:"Left lower (back)"},
+ {id:"B_RL",v:"b",side:"R",lvl:"lower",x:192,y:248,n:"Right lower (back)"}
+];
+var ZMAP={};ZONES.forEach(function(z){ZMAP[z.id]=z;});
+
+var PERC_L={res:"Resonant",hyper:"Hyper-resonant",dull:"Dull",dullish:"Impaired (dullish)",stony:"Stony dull"};
+var PERC_W={res:"Air-filled lung under the chest wall vibrates like a drum, giving a hollow, resonant note.",
+ hyper:"Too much air (over-inflated lung or air in the pleural space) gives a louder, boomy, longer note.",
+ dull:"Airless tissue (consolidation, collapse or fluid-filled alveoli) damps the vibration: a short, muffled note.",
+ dullish:"Scarring or oedema replaces some of the air: the note is impaired but not stony.",
+ stony:"Fluid in the pleural space absorbs almost all vibration: a flat, stony note that feels solid under the finger."};
+var BR_L={ves:"Vesicular",bronch:"Bronchial",dim:"Diminished",absent:"Absent"};
+var BR_W={ves:"Air-filled alveoli act as a low-pass filter: soft, rustling sound, loud in inspiration and fading early in expiration.",
+ bronch:"Solid (consolidated or compressed) lung conducts sound from the large airways unfiltered: harsh, high-pitched, inspiration = expiration with a gap.",
+ dim:"Less air flow, or extra air or fluid between lung and stethoscope, weakens the sound.",
+ absent:"Air or fluid in the pleural space, or a blocked bronchus, stops sound reaching the chest wall."};
+var ADD_L={coarse:"Coarse crackles",fine:"Fine (Velcro) crackles",wheeze:"Wheeze (expiratory)",polywheeze:"Polyphonic wheeze",rub:"Pleural rub",stridor:"Stridor"};
+var ADD_W={coarse:"Air bubbling through secretions in larger airways: low-pitched, early-to-mid inspiration.",
+ fine:"Collapsed small airways snapping open at end-inspiration (fibrosis, oedema): like pulling Velcro apart.",
+ wheeze:"Air forced through a narrowed airway makes the wall flutter: a musical tone, mainly in expiration.",
+ polywheeze:"Many airways of different sizes narrowed at once: several musical notes together (asthma).",
+ rub:"Inflamed pleural surfaces grating together: creaky, like walking on fresh snow, in both phases.",
+ stridor:"Upper-airway (larynx or trachea) narrowing: loud, harsh, inspiratory."};
+var VR_L={normal:"Normal: “99” heard as a muffled buzz",inc:"Increased: bronchophony + whispering pectoriloquy",ego:"Egophony: “ee” sounds like “ay”",dec:"Reduced",absent:"Absent / markedly reduced"};
+var FR_L={normal:"Normal",inc:"Increased",dec:"Reduced",absent:"Absent"};
+var FR_W={normal:"Voice vibrations travel through air-filled lung and are felt equally on both sides.",
+ inc:"Solid lung transmits vibration better than air-filled lung.",
+ dec:"Over-inflation, air or fluid, or a blocked bronchus, weakens transmission.",
+ absent:"A thick layer of pleural fluid or air insulates the chest wall from the voice."};
+
+function base(){return{perc:"res",br:"ves",prol:false,add:[],vr:"normal",fr:"normal",aff:false,why:"Unaffected zone: normal air-filled lung under the stethoscope."};}
+function F(cond,z,sev){
+ var f=base();var R=z.side==="R";
+ switch(cond){
+ case"normal":f.why="Normal lung: air-filled alveoli filter the sound, so it is soft and vesicular.";break;
+ case"pneumonia":if(R&&(z.lvl==="lower"||z.id==="F_RAX")){f={perc:"dull",br:"bronch",prol:false,add:["coarse"],vr:"inc",fr:"inc",aff:true,why:"Consolidated lung (alveoli full of pus) is solid. Solid conducts sound better than air, so breath sounds are bronchial and the voice is louder and clearer. Secretions give coarse crackles."};}break;
+ case"copd":f={perc:"hyper",br:"dim",prol:true,add:["wheeze"],vr:"dec",fr:"dec",aff:true,why:"Over-inflated, destroyed alveoli (emphysema) hold extra air. Air is a poor conductor, so sounds are quiet and percussion is hyper-resonant. Narrow airways collapse in expiration, so expiration is prolonged with wheeze."};break;
+ case"asthma":f={perc:"res",br:"ves",prol:true,add:["polywheeze"],vr:"normal",fr:"normal",aff:true,why:"Bronchospasm, mucosal swelling and mucus narrow many airways of different sizes, giving polyphonic expiratory wheeze and prolonged expiration. Percussion can become hyper-resonant in a severe attack (air trapping)."};break;
+ case"effusion":if(R){if(z.lvl==="lower")f={perc:"stony",br:"absent",prol:false,add:[],vr:"absent",fr:"absent",aff:true,why:"Pleural fluid sits between lung and chest wall, so percussion is stony dull and breath sounds, vocal resonance and fremitus are absent."};
+  else if(z.lvl==="middle")f={perc:"dull",br:"bronch",prol:false,add:[],vr:"ego",fr:"dec",aff:true,why:"At the upper border of the fluid, the lung is compressed and airless (it behaves like solid lung), so you hear bronchial breathing and egophony (ee → ay)."};}break;
+ case"ptx":if(R)f={perc:"hyper",br:"absent",prol:false,add:[],vr:"dec",fr:"dec",aff:true,why:"Air in the pleural space: percussion is hyper-resonant (drum), but the collapsed lung is far from the chest wall, so breath sounds are absent and the voice is reduced."};break;
+ case"fibrosis":if(z.lvl!=="upper")f={perc:"dullish",br:"ves",prol:false,add:["fine"],vr:"normal",fr:"normal",aff:true,why:"Stiff, scarred interstitium: small airways snap open at end-inspiration (fine Velcro crackles). Scarred lung holds less air, so percussion is slightly impaired; sounds may become bronchial over dense fibrosis."};break;
+ case"edema":if(z.lvl==="lower")f={perc:"dull",br:"dim",prol:false,add:["fine"],vr:"dec",fr:"dec",aff:true,why:"Fluid leaks into the alveoli at the bases (gravity). Fluid-filled alveoli pop open at end-inspiration (fine crackles), and there is often a small effusion too: dull, reduced sounds."};break;
+ case"atel":if(R&&z.lvl==="upper")f={perc:"dull",br:"dim",prol:false,add:[],vr:"dec",fr:"dec",aff:true,why:"The bronchus is blocked and the lobe has collapsed (airless): dull percussion. A blocked bronchus stops sound being conducted, so breath sounds, fremitus and vocal resonance are reduced or absent. The collapsed lobe pulls the trachea toward it."};break;
+ }
+ return f;
+}
+function trachea(cond,sev){if(cond==="effusion"&&sev)return"left";if(cond==="ptx"&&sev)return"left";if(cond==="atel")return"right";return"central";}
+var INSP={
+ normal:["Regular, quiet breathing","Symmetrical, elliptical chest (AP : transverse ≈ 1 : 2)","Equal on both sides","None","No cyanosis, no clubbing"],
+ pneumonia:["Fast, shallow breathing; may grunt","Normal shape","↓ movement of the right side","May use accessory muscles","Fever, flushed; ± central cyanosis"],
+ copd:["Pursed-lip breathing; expiration much longer than inspiration","Barrel chest (AP ≈ transverse), horizontal ribs","↓ bilaterally; Hoover sign (lower ribs move in)","Sternocleidomastoid, tripod position, intercostal recession","± Central cyanosis, CO₂-retention flap"],
+ asthma:["Fast; prolonged, laboured expiration","Hyperinflated during the attack","↓ bilaterally","Accessory muscles; can’t complete sentences if severe","Anxious; silent chest = danger"],
+ effusion:["Fast, shallow","Fullness of intercostal spaces on the right","↓ movement of the right side","± Accessory muscles","± Trachea shifted away if large"],
+ ptx:["Fast; distressed","Right hemithorax may look hyperexpanded","↓ movement of the right side","Accessory muscles","Tension: hypotension, distended neck veins, cyanosis"],
+ fibrosis:["Rapid, shallow breathing","Normal or flattened; ↓ chest size","↓ bilaterally","± Accessory muscles","Finger clubbing; central cyanosis if advanced"],
+ edema:["Fast; prefers sitting up (orthopnoea)","Normal shape","Reduced bilaterally","Accessory muscles","Frothy pink sputum, raised JVP, ankle oedema"],
+ atel:["Fast if large collapse","Flattening of the right upper chest","↓ movement of the right side","± Accessory muscles","Trachea pulled toward the right"]
+};
+var INSP_W={
+ normal:"Normal lungs inflate evenly; inspiration is active (diaphragm), expiration passive and longer (I:E ≈ 1:2).",
+ pneumonia:"Stiff, consolidated lung and pleuritic pain limit movement on the affected side; fever and hypoxia drive fast, shallow breathing.",
+ copd:"Loss of elastic recoil traps air, so the chest stays over-inflated (barrel chest) and the diaphragm flattens. Pursed lips keep airways open in expiration.",
+ asthma:"Narrowed airways slow expiration, so air is trapped and accessory muscles are recruited.",
+ effusion:"Fluid adds weight and stops the lung expanding on that side; a large effusion pushes the mediastinum away.",
+ ptx:"Air in the pleural space lets the lung collapse; that side barely moves. In tension, rising pressure shifts the mediastinum and kinks the great veins, so cardiac output falls.",
+ fibrosis:"Stiff (low-compliance) lungs need more work per breath, so breathing becomes rapid and shallow; volumes are small.",
+ edema:"Fluid-filled, stiff lungs and raised venous pressure make lying flat difficult (orthopnoea).",
+ atel:"Air beyond a blocked bronchus is absorbed, so the lobe collapses and pulls the trachea and mediastinum toward it."
+};
+var TR_W={central:"Trachea central: no mediastinal shift.",left:"Pushed AWAY from the affected (right) side by a space-occupying lesion (tension pneumothorax, large effusion).",right:"Pulled TOWARD the affected (right) side by loss of volume (collapse)."};
+
+/* ---------------- STATE ---------------- */
+var S={cond:"normal",sev:false,view:"f",tab:"insp",sub:"trachea",zone:null,steth:null,cmp:false,hear:"cond",quiz:false,qcond:null,score:0,total:0,answered:false,
+ visited:{palp:{},perc:{},ausc:{}},flags:{insp:false,trachea:false,expansion:false},listen:true,vmode:"breath",effLv:[300,300]};
+function actual(){return S.quiz?S.qcond:S.cond;}
+function heardCond(){return(S.cmp&&S.hear==="normal")?"normal":actual();}
+function params(cond){var p=C[cond];var o={ins:p.ins,exp:p.exp,depth:p.depth,r:p.r,l:p.l};if(cond==="ptx"&&S.sev){o.ins=0.75;o.exp=1.1;o.r=0.05;}return o;}
+
+/* ---------------- AUDIO ---------------- */
+var ctx=null,master,analyser,breathDuck,noiseBuf,fineBuf,coarseBuf,buses=[],muted=false,voiceBus=null,libBus=null;
+function initAudio(){
+ if(ctx){ctx.resume();return;}
+ var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ ctx=new AC();master=ctx.createGain();master.gain.value=+document.getElementById("vol").value;
+ analyser=ctx.createAnalyser();analyser.fftSize=2048;master.connect(analyser);analyser.connect(ctx.destination);
+ breathDuck=ctx.createGain();breathDuck.connect(master);
+ var sr=ctx.sampleRate,len=sr*2;noiseBuf=ctx.createBuffer(1,len,sr);var d=noiseBuf.getChannelData(0);
+ var b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+ for(var i=0;i<len;i++){var w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926;}
+ fineBuf=mkClick(0.006,950,0.0011);coarseBuf=mkClick(0.03,230,0.006);
+ resetCycle();
+ document.getElementById("sndBtn").textContent="🔊 Sound on";document.getElementById("sndBtn").classList.add("on");
+}
+function mkClick(dur,f,tau){var sr=ctx.sampleRate,n=Math.floor(sr*dur),b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);
+ for(var i=0;i<n;i++){var t=i/sr;d[i]=Math.exp(-t/tau)*(Math.sin(2*Math.PI*f*t+0.4)+0.3*(Math.random()*2-1));}return b;}
+function now(){return ctx?ctx.currentTime:performance.now()/1000;}
+function newBus(dest,end){var g=ctx.createGain();g.connect(dest||breathDuck);var o={g:g,end:end};buses.push(o);return g;}
+function stopBuses(){if(!ctx)return;var t=ctx.currentTime;buses.forEach(function(b){try{b.g.gain.cancelScheduledValues(t);b.g.gain.setValueAtTime(b.g.gain.value,t);b.g.gain.linearRampToValueAtTime(0,t+0.05);var g=b.g;setTimeout(function(){try{g.disconnect();}catch(e){}},300);}catch(e){}});buses=[];}
+function noiseSrc(t0,t1){var s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.loopStart=Math.random();s.start(t0,Math.random()*1.5);s.stop(t1);return s;}
+function filt(type,f,q){var b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;if(q!==undefined)b.Q.value=q;return b;}
+function chain(nodes){for(var i=0;i<nodes.length-1;i++)nodes[i].connect(nodes[i+1]);return nodes[nodes.length-1];}
+
+function breathSound(bus,t,p,f){
+ if(f.br==="absent")return;
+ var ins=p.ins,exp=p.exp,g=ctx.createGain();g.gain.value=0;
+ var src=noiseSrc(t,t+ins+exp+0.1);
+ if(f.br==="bronch"){
+  var hp=filt("highpass",350,0.7),bp=filt("bandpass",1100,0.6),pk=filt("peaking",2300,1);pk.gain.value=8;
+  chain([src,hp,bp,pk,g,bus]);
+  var A=0.9,eLen=Math.min(ins,exp-0.2),gap=0.15;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(A,t+0.12);g.gain.setValueAtTime(A,t+ins-0.06);g.gain.linearRampToValueAtTime(0,t+ins);
+  g.gain.setValueAtTime(0,t+ins+gap);g.gain.linearRampToValueAtTime(A*1.05,t+ins+gap+0.12);g.gain.setValueAtTime(A*1.05,t+ins+gap+eLen-0.08);g.gain.linearRampToValueAtTime(0,t+ins+gap+eLen);
+ }else{
+  var hp2=filt("highpass",110,0.7),lp=filt("lowpass",650,0.8),lp2=filt("lowpass",900,0.5);
+  chain([src,hp2,lp,lp2,g,bus]);
+  var A2=f.br==="dim"?0.22:1.1;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(A2,t+ins*0.85);g.gain.linearRampToValueAtTime(A2*0.85,t+ins);
+  if(f.prol){g.gain.linearRampToValueAtTime(A2*0.55,t+ins+0.12);g.gain.setValueAtTime(A2*0.5,t+ins+exp*0.6);g.gain.linearRampToValueAtTime(0,t+ins+exp*0.97);}
+  else{g.gain.linearRampToValueAtTime(A2*0.3,t+ins+0.1);g.gain.linearRampToValueAtTime(0,t+ins+exp*0.35);}
+ }
+}
+function clicks(bus,buf,n,t0,t1,gmin,gmax,rate){for(var i=0;i<n;i++){var s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate[0]+Math.random()*(rate[1]-rate[0]);var g=ctx.createGain();g.gain.value=gmin+Math.random()*(gmax-gmin);s.connect(g);g.connect(bus);s.start(t0+Math.random()*(t1-t0));}}
+function tone(bus,type,f0,f1,t0,t1,amp,lpf,vib){
+ var o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0);o.frequency.linearRampToValueAtTime(f1,t1);
+ var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=vib||5;lg.gain.value=f0*0.012;lfo.connect(lg);lg.connect(o.frequency);
+ var lp=filt("lowpass",lpf||1600,0.7),g=ctx.createGain();g.gain.value=0;chain([o,lp,g,bus]);
+ var at=Math.min(0.15,(t1-t0)/4);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(amp,t0+at);g.gain.setValueAtTime(amp,t1-at);g.gain.linearRampToValueAtTime(0,t1);
+ o.start(t0);o.stop(t1+0.05);lfo.start(t0);lfo.stop(t1+0.05);
+}
+function addedSounds(bus,t,p,f){
+ var ins=p.ins,exp=p.exp;
+ f.add.forEach(function(a){
+  if(a==="fine")clicks(bus,fineBuf,24,t+ins*0.55,t+ins*0.98,0.12,0.32,[0.8,1.3]);
+  if(a==="coarse"){clicks(bus,coarseBuf,10,t+ins*0.05,t+ins*0.6,0.35,0.7,[0.8,1.2]);clicks(bus,coarseBuf,3,t+ins+0.05,t+ins+exp*0.3,0.25,0.45,[0.8,1.1]);}
+  if(a==="wheeze"){tone(bus,"sawtooth",470,420,t+ins+0.08,t+ins+exp*0.9,0.05,1300,4);tone(bus,"sine",690,640,t+ins+0.2,t+ins+exp*0.75,0.03,2000,5);}
+  if(a==="polywheeze"){[[420,385],[615,560],[830,770]].forEach(function(fr,i){tone(bus,i===1?"sawtooth":"triangle",fr[0],fr[1],t+ins+0.05+i*0.05,t+ins+exp*0.92,0.045,1800,4+i);});tone(bus,"sine",560,600,t+ins*0.3,t+ins*0.95,0.02,2000,5);}
+  if(a==="rub"){for(var i=0;i<26;i++){var st=i<16?t+ins*0.2+Math.random()*ins*0.7:t+ins+Math.random()*exp*0.4;var s=noiseSrc(st,st+0.06);var bp=filt("bandpass",180+Math.random()*160,1.8),g=ctx.createGain();g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(2.2*(0.5+Math.random()),st+0.015);g.gain.linearRampToValueAtTime(0,st+0.05);chain([s,bp,g,bus]);}}
+  if(a==="stridor"){tone(bus,"sawtooth",980,1050,t+0.05,t+ins*0.95,0.07,3000,7);tone(bus,"sawtooth",1460,1520,t+0.05,t+ins*0.95,0.035,3500,7);}
+ });
+}
+function scheduleCycle(t,p,f,dest){var end=t+p.ins+p.exp+0.4;var bus=newBus(dest,end);bus.gain.value=1;breathSound(bus,t,p,f);addedSounds(bus,t,p,f);}
+
+function percSound(type,dest){
+ if(!ctx)return;var t=ctx.currentTime+0.01;var bus=newBus(dest||master,t+1.5);
+ var P={res:[125,105,0.8,0.13,0.25],hyper:[92,82,1.0,0.32,0.4],dullish:[175,160,0.5,0.06,0.15],dull:[260,240,0.35,0.035,0.08],stony:[420,400,0.12,0.012,0.02]}[type];
+ var o=ctx.createOscillator();o.type=type==="dull"||type==="stony"?"triangle":"sine";o.frequency.setValueAtTime(P[0],t);o.frequency.exponentialRampToValueAtTime(P[1],t+0.25);
+ var g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P[2],t+0.003);g.gain.setTargetAtTime(0,t+0.005,P[3]);o.connect(g);g.connect(bus);o.start(t);o.stop(t+1.4);
+ var o2=ctx.createOscillator();o2.frequency.value=P[0]*2.02;var g2=ctx.createGain();g2.gain.setValueAtTime(P[2]*P[4],t);g2.gain.setTargetAtTime(0,t+0.004,P[3]*0.5);o2.connect(g2);g2.connect(bus);o2.start(t);o2.stop(t+1);
+ var n=noiseSrc(t,t+0.12),lp=filt("lowpass",type==="stony"?600:type==="dull"?900:1300,0.7),gn=ctx.createGain();gn.gain.setValueAtTime(type==="stony"?0.9:type==="dull"?0.7:0.35,t);gn.gain.setTargetAtTime(0,t+0.002,type==="stony"?0.012:0.02);chain([n,lp,gn,bus]);
+}
+/* voice: kind 99 | ee | whisper | frem ; level from vr/fr */
+var VOW={ai:[[700,1150,2500],[320,2100,2900]],i:[[290,2250,3000],[290,2250,3000]],u:[[320,870,2240],[320,870,2240]],a:[[640,1190,2390],[640,1190,2390]],ay:[[480,1900,2600],[480,1900,2600]]};
+function playVoice(kind,lev){
+ if(!ctx)return;var t=ctx.currentTime+0.05;
+ if(voiceBus){try{voiceBus.disconnect();}catch(e){}}
+ var out=ctx.createGain();out.connect(master);voiceBus=out;
+ var segs;
+ if(kind==="99"||kind==="frem")segs=[["ai",0,0.36],["i",0.42,0.62],["ai",0.68,1.08]];
+ else if(kind==="ee")segs=[[lev==="ego"||lev==="inc"?"ay":"i",0,1.0]];
+ else segs=[["a",0,0.3],["u",0.4,0.65],["i",0.78,1.05]];
+ var cut,gain,bleat=false;
+ var L={normal:[330,0.45],inc:[4200,1.0],ego:[2400,0.85],dec:[260,0.12],absent:[220,0.03]}[lev]||[330,0.45];
+ cut=L[0];gain=L[1];
+ if(kind==="ee"&&lev==="ego")bleat=true;
+ if(kind==="whisper"){gain=lev==="inc"?0.9:lev==="ego"?0.35:lev==="normal"?0.05:0.01;cut=lev==="inc"?6000:lev==="ego"?2500:400;}
+ if(kind==="frem"){cut=170;gain={normal:0.8,inc:1.4,dec:0.25,absent:0.02}[lev]||0.8;}
+ var src;
+ if(kind==="whisper")src=noiseSrc(t,t+1.3);
+ else{src=ctx.createOscillator();src.type="sawtooth";src.frequency.setValueAtTime(118,t);src.frequency.linearRampToValueAtTime(128,t+0.3);src.frequency.linearRampToValueAtTime(110,t+1.1);src.start(t);src.stop(t+1.3);}
+ var lp=filt("lowpass",cut,0.7),env=ctx.createGain();env.gain.value=0;lp.connect(env);env.connect(out);
+ if(bleat){var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=7;lg.gain.value=0.35*gain;lfo.connect(lg);lg.connect(env.gain);lfo.start(t+0.05);lfo.stop(t+0.95);}
+ var fg=[1,0.55,0.25];
+ for(var k=0;k<3;k++){var bp=filt("bandpass",500,kind==="whisper"?5:9),g=ctx.createGain();g.gain.value=fg[k]*(kind==="whisper"?6:3);src.connect(bp);bp.connect(g);g.connect(lp);
+  segs.forEach(function(s){var v=VOW[s[0]];bp.frequency.setValueAtTime(v[0][k],t+s[1]);bp.frequency.linearRampToValueAtTime(v[1][k],t+s[2]);});}
+ segs.forEach(function(s){env.gain.setValueAtTime(0,t+s[1]);env.gain.linearRampToValueAtTime(gain,t+s[1]+0.05);env.gain.setValueAtTime(gain,t+s[2]-0.06);env.gain.linearRampToValueAtTime(0,t+s[2]);});
+ breathDuck.gain.cancelScheduledValues(t);breathDuck.gain.setValueAtTime(breathDuck.gain.value,t);breathDuck.gain.linearRampToValueAtTime(0.12,t+0.05);breathDuck.gain.setValueAtTime(0.12,t+1.15);breathDuck.gain.linearRampToValueAtTime(1,t+1.4);
+}
+
+/* cycle clock */
+var t0=0,nextSched=0;
+function period(){var p=params(heardCond());return p.ins+p.exp;}
+function resetCycle(){stopBuses();t0=now()+0.1;nextSched=t0;}
+function realign(){stopBuses();var T=now(),P=period();nextSched=t0+Math.ceil((T+0.05-t0)/P)*P;}
+function shouldListen(){return ctx&&!muted&&S.tab==="ausc"&&S.listen&&S.vmode==="breath"&&S.steth;}
+
+/* ---------------- SVG BUILD ---------------- */
+var NS="http://www.w3.org/2000/svg";
+var torso=document.getElementById("torso");
+function torsoSVG(){
+ var h='<defs><clipPath id="tclip"><path d="M70,78 Q100,60 128,56 L172,56 Q200,60 230,78 Q264,90 266,132 L254,338 Q150,356 46,338 L34,132 Q36,90 70,78Z"/></clipPath></defs>';
+ h+='<g id="tBody"><path d="M70,78 Q100,60 128,56 L172,56 Q200,60 230,78 Q264,90 266,132 L254,338 Q150,356 46,338 L34,132 Q36,90 70,78Z" fill="var(--skin)" stroke="var(--skinedge)" stroke-width="2"/>';
+ h+='<g id="tFront"><path d="M128,56 L130,18 Q150,10 170,18 L172,56" fill="var(--skin)" stroke="var(--skinedge)" stroke-width="2"/>';
+ h+='<g id="trach"><rect x="143" y="18" width="14" height="42" rx="6" fill="#e9dccd" stroke="#b9a58f"/><path d="M144,26 h12 M144,34 h12 M144,42 h12 M144,50 h12" stroke="#b9a58f"/></g>';
+ h+='<path d="M80,84 Q110,92 146,74 M154,74 Q190,92 220,84" stroke="var(--skinedge)" stroke-width="2" fill="none"/><path d="M150,74 L150,250" stroke="var(--skinedge)" stroke-width="1.5" stroke-dasharray="4 4"/>';
+ for(var i=0;i<5;i++)h+='<path d="M146,'+(110+i*34)+' Q100,'+(100+i*34)+' 52,'+(130+i*36)+' M154,'+(110+i*34)+' Q200,'+(100+i*34)+' 248,'+(130+i*36)+'" stroke="var(--skinedge)" stroke-opacity=".25" fill="none"/>';
+ h+='<circle id="nipR" cx="114" cy="204" r="4" fill="#c58a76"/><circle id="nipL" cx="186" cy="204" r="4" fill="#c58a76"/>';
+ h+='<text x="14" y="30" font-size="11" font-weight="700" fill="var(--muted)">Patient R</text><text x="232" y="30" font-size="11" font-weight="700" fill="var(--muted)">Patient L</text></g>';
+ h+='<g id="tBack" style="display:none"><path d="M128,56 L130,18 Q150,10 170,18 L172,56" fill="var(--skin)" stroke="var(--skinedge)" stroke-width="2"/><path d="M150,40 L150,330" stroke="var(--skinedge)" stroke-width="3" stroke-dasharray="2 6"/>';
+ h+='<path id="scapL" d="M86,96 L140,92 L132,150 L104,190 Z" fill="none" stroke="var(--skinedge)" stroke-width="2"/><path id="scapR" d="M214,96 L160,92 L168,150 L196,190 Z" fill="none" stroke="var(--skinedge)" stroke-width="2"/>';
+ h+='<text x="14" y="30" font-size="11" font-weight="700" fill="var(--muted)">Patient L</text><text x="232" y="30" font-size="11" font-weight="700" fill="var(--muted)">Patient R</text></g></g>';
+ h+='<g id="zones"></g>';
+ h+='<g id="hands"></g>';
+ h+='<g id="steth" style="display:none;cursor:grab"><path id="tube" fill="none" stroke="#444" stroke-width="4"/><circle r="17" fill="#9aa3b5" stroke="#444" stroke-width="3"/><circle r="10" fill="#dfe3ea" stroke="#666"/></g>';
+ h+='<text x="150" y="364" text-anchor="middle" font-size="10" fill="var(--muted)" id="tHint"></text>';
+ torso.innerHTML=h;
+}
+torsoSVG();
+function drawZones(){
+ var g=document.getElementById("zones"),h="";
+ ZONES.filter(function(z){return z.v===S.view;}).forEach(function(z){
+  var tabv=S.visited[S.tab]||{};var done=tabv[z.id];
+  h+='<g data-z="'+z.id+'"><circle class="zone'+(S.zone===z.id?" sel":"")+(done?" done":"")+'" data-z="'+z.id+'" cx="'+z.x+'" cy="'+z.y+'" r="'+(z.id.indexOf("AX")>0?16:22)+'"/>'+(done?'<text class="chk" x="'+(z.x+12)+'" y="'+(z.y-12)+'">✓</text>':'')+'</g>';
+ });
+ g.innerHTML=h;
+}
+var LUNG_R="M168,58 C150,46 118,50 98,72 C74,98 62,140 58,190 C56,222 58,246 64,262 C92,252 132,250 168,262 C174,220 176,160 174,110 C173,86 172,68 168,58Z";
+var LUNG_L="M192,58 C210,46 242,50 262,72 C286,98 298,140 302,190 C304,222 302,246 296,264 C272,256 248,254 226,262 C214,240 204,222 200,204 C204,170 188,150 186,110 C187,86 188,68 192,58Z";
+var CAV_R="M172,48 C150,36 110,40 88,64 C62,92 48,140 44,190 C42,226 44,256 52,278 C92,264 136,264 174,274 C178,220 180,150 178,100 C177,78 176,60 172,48Z";
+var CAV_L="M188,48 C210,36 250,40 272,64 C298,92 312,140 316,190 C318,226 316,256 308,280 C268,266 224,266 186,274 C182,220 180,150 182,100 C183,78 184,60 188,48Z";
+var DOME_R="M42,282 Q110,238 178,270",DOME_L="M182,270 Q252,242 318,284",FLAT_R="M42,288 Q110,280 178,284",FLAT_L="M182,284 Q252,282 318,290";
+function lungSVG(s){
+ var h='<svg viewBox="0 0 360 300" id="lung'+s+'"><defs><clipPath id="cR'+s+'"><path d="'+CAV_R+'"/></clipPath><clipPath id="lR'+s+'"><path d="'+LUNG_R+'"/></clipPath><clipPath id="lL'+s+'"><path d="'+LUNG_L+'"/></clipPath>'+
+ '<pattern id="fib'+s+'" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0,4.5 L9,4.5 M4.5,0 L4.5,9 M0,0 L9,9" stroke="#7a2b3b" stroke-width="1.1" opacity=".75"/></pattern>'+
+ '<radialGradient id="hz'+s+'"><stop offset="0" stop-color="#4a90e2" stop-opacity=".6"/><stop offset="1" stop-color="#4a90e2" stop-opacity="0"/></radialGradient></defs>';
+ for(var i=0;i<6;i++)h+='<path d="M178,'+(66+i*36)+' Q104,'+(48+i*36)+' 40,'+(104+i*38)+' M182,'+(66+i*36)+' Q256,'+(48+i*36)+' 320,'+(104+i*38)+'" stroke="var(--bone)" stroke-width="5" fill="none" opacity=".45"/>';
+ h+='<path class="cavity" d="'+CAV_R+'"/><path class="cavity" d="'+CAV_L+'"/>';
+ h+='<g id="air'+s+'" style="display:none"><path d="'+CAV_R+'" fill="#0b0b0b"/><text x="62" y="120" fill="#fff" font-size="11" font-weight="700">AIR</text></g>';
+ h+='<g id="eff'+s+'" clip-path="url(#cR'+s+')" style="display:none"><rect id="effR'+s+'" x="30" y="300" width="160" height="60" fill="#4a90e2" opacity=".9"/><path id="effM'+s+'" fill="#4a90e2" opacity=".9"/><text id="effT'+s+'" x="80" y="290" fill="#fff" font-size="11" font-weight="700">FLUID</text></g>';
+ h+='<g id="gR'+s+'"><path class="lungfill" d="'+LUNG_R+'"/><g clip-path="url(#lR'+s+')">'+
+  '<path d="M148,104 L122,150 L104,200 M148,104 L142,170 L132,226 M122,150 L92,170" id="brR'+s+'" stroke="#b8566a" stroke-width="4" fill="none"/>'+
+  '<path d="M60,150 Q110,140 172,156" stroke="#a85a69" stroke-width="1.2" fill="none" id="fisR'+s+'"/>'+
+  '<g id="pn'+s+'" style="display:none"><ellipse cx="104" cy="222" rx="46" ry="34" fill="#8b1e2d" opacity=".88"/>'+dots(104,222,40,28,26,"#5a0f18")+'</g>'+
+  '<g id="atR'+s+'" style="display:none"><path d="M172,58 L112,74 L168,132Z" fill="#7d2f3d"/></g>'+
+  '<g class="fibo'+s+'" style="display:none"><rect x="50" y="170" width="130" height="100" fill="url(#fib'+s+')"/>'+rings(70,230,7,"#7a2b3b")+'</g>'+
+  '<g class="edo'+s+'" style="display:none"><circle cx="160" cy="130" r="40" fill="url(#hz'+s+')"/>'+dots(108,235,52,22,40,"#3a7bd5")+'</g>'+
+  '<g class="bul'+s+'" style="display:none"><circle cx="112" cy="84" r="14" fill="var(--cav)" stroke="#a85a69"/><circle cx="92" cy="112" r="9" fill="var(--cav)" stroke="#a85a69"/></g>'+
+ '</g></g>';
+ h+='<g id="gL'+s+'"><path class="lungfill" d="'+LUNG_L+'"/><g clip-path="url(#lL'+s+')">'+
+  '<path d="M218,100 L244,150 L262,200 M232,124 L228,186 L240,234" id="brL'+s+'" stroke="#b8566a" stroke-width="4" fill="none"/>'+
+  '<g class="fibo'+s+'" style="display:none"><rect x="186" y="170" width="130" height="100" fill="url(#fib'+s+')"/>'+rings(276,230,7,"#7a2b3b")+'</g>'+
+  '<g class="edo'+s+'" style="display:none"><circle cx="200" cy="130" r="40" fill="url(#hz'+s+')"/>'+dots(262,238,40,20,32,"#3a7bd5")+'</g>'+
+  '<g class="bul'+s+'" style="display:none"><circle cx="250" cy="84" r="15" fill="var(--cav)" stroke="#a85a69"/><circle cx="272" cy="114" r="8" fill="var(--cav)" stroke="#a85a69"/></g>'+
+ '</g></g>';
+ h+='<g id="med'+s+'"><ellipse id="hrt'+s+'" cx="206" cy="224" rx="38" ry="40" fill="#c96b6b" opacity=".6"/><rect x="173" y="0" width="14" height="74" rx="6" fill="#e9dccd" stroke="#b9a58f"/><path d="M180,70 L148,104 M180,70 L218,100" stroke="#e9dccd" stroke-width="11" stroke-linecap="round"/><path d="M180,70 L148,104 M180,70 L218,100" stroke="#b9a58f" stroke-width="1" fill="none"/><text x="192" y="14" class="ltxt">trachea</text></g>';
+ h+='<text class="ltxt" x="70" y="135" id="lblR'+s+'" font-weight="700"></text>';h+='<path id="dR'+s+'" d="'+DOME_R+'" stroke="#8a5a9e" stroke-width="5" fill="none"/><path id="dL'+s+'" d="'+DOME_L+'" stroke="#8a5a9e" stroke-width="5" fill="none"/>';
+ h+='<text x="20" y="296" class="ltxt" style="fill:var(--muted)">Patient R</text><text x="300" y="296" class="ltxt" style="fill:var(--muted)">Patient L</text>';
+ h+='</svg>';
+ h+='<svg viewBox="0 0 360 92" id="zoom'+s+'"><rect x="2" y="2" width="356" height="88" rx="10" fill="var(--bg)" stroke="var(--line)"/>'+
+  '<circle cx="54" cy="46" r="34" fill="#f3c1c8" stroke="#c9707f"/><circle id="mus'+s+'" cx="54" cy="46" r="27" fill="none" stroke="#d43d3d" stroke-width="4" stroke-dasharray="5 3"/><circle id="lum'+s+'" cx="54" cy="46" r="16" fill="var(--card)" stroke="#9aa3b5"/><ellipse id="muc'+s+'" cx="50" cy="52" rx="7" ry="4" fill="#d9cf7a" style="display:none"/>'+
+  '<text x="100" y="20" class="ltxt" font-weight="700">Zoom:</text><text x="100" y="34" class="ltxt">bronchiole</text><text x="100" y="80" class="ltxt" id="zt'+s+'"></text>'+
+  '<g id="alv'+s+'"></g><text x="300" y="84" class="ltxt" text-anchor="middle">alveoli</text></svg>';
+ return h;
+}
+function dots(cx,cy,rx,ry,n,col){var h="";for(var i=0;i<n;i++){var a=Math.random()*6.28,r=Math.sqrt(Math.random());h+='<circle cx="'+(cx+Math.cos(a)*rx*r).toFixed(1)+'" cy="'+(cy+Math.sin(a)*ry*r).toFixed(1)+'" r="'+(1.5+Math.random()*2).toFixed(1)+'" fill="'+col+'"/>';}return h;}
+function rings(cx,cy,n,col){var h="";for(var i=0;i<n;i++)h+='<circle cx="'+(cx+(i%4)*14)+'" cy="'+(cy+Math.floor(i/4)*14)+'" r="6" fill="none" stroke="'+col+'" stroke-width="1.6"/>';return h;}
+
+function buildLungs(){
+ var w=document.getElementById("lungWrap");
+ if(S.cmp){w.className="lungwrap compare";w.innerHTML='<div><div class="lcap" style="color:var(--green)">Normal</div>'+lungSVG("N")+'</div><div><div class="lcap" id="capA"></div>'+lungSVG("A")+'</div>';}
+ else{w.className="lungwrap";w.innerHTML=lungSVG("A");}
+ setupLung("A",actual());if(S.cmp)setupLung("N","normal");
+}
+function $(id){return document.getElementById(id);}
+function show(el,on){if(el)el.style.display=on?"":"none";}
+function showAll(sel,on){document.querySelectorAll(sel).forEach(function(e){show(e,on);});}
+function setupLung(s,cond){
+ show($("air"+s),cond==="ptx");show($("eff"+s),cond==="effusion");show($("pn"+s),cond==="pneumonia");show($("atR"+s),cond==="atel");
+ showAll(".fibo"+s,cond==="fibrosis");showAll(".edo"+s,cond==="edema");showAll(".bul"+s,cond==="copd");
+ var flat=cond==="copd";$("dR"+s).setAttribute("d",flat?FLAT_R:DOME_R);$("dL"+s).setAttribute("d",flat?FLAT_L:DOME_L);
+ $("hrt"+s).setAttribute("rx",cond==="edema"?48:38);
+ var nar=cond==="asthma";["brR","brL"].forEach(function(b){$(b+s).setAttribute("stroke-width",nar?1.6:4);$(b+s).setAttribute("stroke",nar?"#d43d3d":"#b8566a");});
+ var fis=$("fisR"+s);fis.setAttribute("d",cond==="atel"?"M60,124 Q110,104 172,118":"M60,150 Q110,140 172,156");
+ var lbl={normal:"",pneumonia:"consolidation",copd:"over-inflated",asthma:"narrow airways",effusion:"",ptx:"collapsed lung",fibrosis:"small, stiff",edema:"fluid at bases",atel:"collapsed lobe"}[cond];
+ var LB=$("lblR"+s);LB.textContent=lbl;LB.setAttribute("x",cond==="ptx"?92:cond==="atel"?60:70);LB.setAttribute("y",cond==="ptx"?215:cond==="atel"?70:cond==="pneumonia"?180:cond==="fibrosis"?160:135);LB.style.fill=cond==="ptx"?"#fff":cond==="pneumonia"?"#5a0f18":"";
+ if(s==="A"&&$("capA"))$("capA").textContent=S.quiz?"?":C[cond].name;
+ $("zt"+s).textContent={normal:"open lumen, air-filled alveoli",pneumonia:"alveoli full of pus (exudate)",copd:"airway collapses on expiration; bullae",asthma:"muscle spasm + mucus, narrow lumen",effusion:"alveoli compressed by fluid",ptx:"lung collapsed (no air in alveoli)",fibrosis:"thick, scarred alveolar walls",edema:"alveoli filling with fluid",atel:"alveoli collapsed (airless)"}[cond];
+ show($("muc"+s),cond==="asthma");
+ var a=$("alv"+s),h="";
+ if(cond==="copd")h='<circle class="av" cx="290" cy="44" r="34" fill="var(--card)" stroke="#c9707f" stroke-width="1.5"/>';
+ else for(var i=0;i<5;i++){var cx=196+i*30,cy=44+(i%2?10:-6);var fill=cond==="pneumonia"?"#8b1e2d":cond==="edema"?"#4a90e2":"var(--card)";var sw=cond==="fibrosis"?6:1.5;h+='<circle class="av" data-i="'+i+'" cx="'+cx+'" cy="'+cy+'" r="14" fill="'+fill+'" stroke="#c9707f" stroke-width="'+sw+'"/>';}
+ a.innerHTML=h;
+ var sev=S.sev;var lv=(cond==="effusion")?(sev?178:218):300;
+ S["lv"+s]=lv;if(S["cur"+s]===undefined||cond!==S["cond"+s])S["cur"+s]=290;S["cond"+s]=cond;
+}
+function lungBase(cond,side,sev,lv){
+ var ax=side==="R"?130:230,ay=58,sx=1,sy=1,dia=0;
+ if(cond==="copd"){sx=1.05;sy=1.06;}
+ if(cond==="fibrosis"){sx=0.88;sy=0.84;dia=(0.84-1)*204;}
+ if(side==="R"){
+  if(cond==="effusion"){sy=Math.max(0.45,(lv-58)/204);dia=0;}
+  if(cond==="ptx"){ax=166;ay=112;sx=0.5;sy=0.5;dia=sev?10:0;}
+  if(cond==="atel"){sy=0.95;dia=-14;}
+ }else{if(cond==="ptx"&&sev){ax=300;sx=0.9;}if(cond==="effusion"&&sev){ax=300;sx=0.93;}}
+ return{ax:ax,ay:ay,sx:sx,sy:sy,dia:dia};
+}
+function animLung(s,cond,b,dt){
+ if(!$("gR"+s))return;var p=params(cond),sev=S.sev;
+ if(cond==="effusion"){var cur=S["cur"+s],tg=S["lv"+s];cur+= (tg-cur)*Math.min(1,dt*1.6);S["cur"+s]=cur;
+  $("effR"+s).setAttribute("y",cur);$("effM"+s).setAttribute("d","M30,"+cur+" L30,"+(cur-46)+" Q62,"+(cur-6)+" 120,"+cur+" Z");$("effT"+s).setAttribute("y",Math.min(290,cur+30));}
+ ["R","L"].forEach(function(side){
+  var B=lungBase(cond,side,sev,S["cur"+s]||300);var f=(side==="R"?p.r:p.l)*p.depth;
+  var sx=B.sx*(1+0.025*b*f),sy=B.sy*(1+0.07*b*f);
+  $("g"+side+s).setAttribute("transform","translate("+B.ax+","+B.ay+") scale("+sx.toFixed(4)+","+sy.toFixed(4)+") translate("+(-B.ax)+","+(-B.ay)+")");
+  var dy=B.dia+(cond==="ptx"&&side==="R"?0:14.3*b*f*B.sy);
+  if(cond==="effusion"&&side==="R")dy=0;
+  $("d"+side+s).setAttribute("transform","translate(0,"+dy.toFixed(2)+")");
+ });
+ var mx=0,tr=trachea(cond,sev);if(tr==="left")mx=18;if(tr==="right")mx=-14;
+ $("med"+s).setAttribute("transform","translate("+mx+",0)");
+ var lr={normal:16+3*b,asthma:6+3*b,copd:5+12*b,pneumonia:15+2*b,effusion:15+2*b,ptx:15+2*b,fibrosis:14+2*b,edema:15+2*b,atel:12+2*b}[cond];
+ $("lum"+s).setAttribute("r",lr.toFixed(1));$("mus"+s).setAttribute("stroke-width",cond==="asthma"?7:4);
+ var av=document.querySelectorAll("#alv"+s+" .av");
+ av.forEach(function(c){if(cond==="copd"){c.setAttribute("r",(30+4*b).toFixed(1));return;}
+  var r=cond==="fibrosis"?10+1*b:(cond==="atel"||cond==="ptx")?5+1*b:cond==="effusion"?9+2*b:12+4*b*(cond==="asthma"?1.2:1);c.setAttribute("r",r.toFixed(1));});
+}
+
+/* ---------------- HANDS ---------------- */
+var hands=document.getElementById("hands");
+function drawHands(){
+ var z=S.zone?ZMAP[S.zone]:null,h="";
+ if(S.tab==="perc"&&z&&z.v===S.view){h='<g transform="translate('+z.x+','+z.y+')"><circle class="ripple" r="4" fill="none" stroke="#c98a12" stroke-width="3" opacity="0"/><rect x="-30" y="-6" width="60" height="12" rx="6" fill="var(--skin)" stroke="var(--skinedge)" transform="rotate(-8)"/><g class="plexor"><rect x="-6" y="-46" width="12" height="38" rx="6" fill="var(--skin)" stroke="var(--skinedge)"/><rect x="-12" y="-74" width="24" height="30" rx="8" fill="var(--skin)" stroke="var(--skinedge)"/></g></g>';}
+ if(S.tab==="palp"&&S.sub==="fremitus"&&z&&z.v===S.view){var fr=F(actual(),z,S.sev).fr;var o={inc:1,normal:.7,dec:.28,absent:0}[fr];
+  h='<g class="frem" transform="translate('+z.x+','+z.y+')" style="--o:'+o+'"><circle class="r" r="8"/><circle class="r r2" r="8"/><circle class="r r3" r="8"/><ellipse rx="20" ry="26" fill="var(--skin)" stroke="var(--skinedge)" opacity=".85"/><text y="4" text-anchor="middle" font-size="9" font-weight="700" fill="#5b3a22">“99”</text></g>';}
+ if(S.tab==="palp"&&S.sub==="expansion"&&S.view==="b"){h='<g id="expH"><ellipse id="palmL" cx="96" cy="270" rx="26" ry="34" fill="var(--skin)" stroke="var(--skinedge)" opacity=".9"/><ellipse id="palmR" cx="204" cy="270" rx="26" ry="34" fill="var(--skin)" stroke="var(--skinedge)" opacity=".9"/><line id="thL" x1="110" y1="258" x2="146" y2="258" stroke="#c98a5e" stroke-width="11" stroke-linecap="round"/><line id="thR" x1="190" y1="258" x2="154" y2="258" stroke="#c98a5e" stroke-width="11" stroke-linecap="round"/><line x1="150" y1="240" x2="150" y2="276" stroke="#c98a12" stroke-width="2" stroke-dasharray="3 2"/><text x="150" y="326" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" id="expTxt"></text></g>';}
+ if(S.tab==="palp"&&S.sub==="trachea"&&S.view==="f"){h='<g><ellipse cx="150" cy="66" rx="8" ry="11" fill="var(--skin)" stroke="var(--skinedge)"/><path d="M150,66 L150,110" stroke="var(--skinedge)" stroke-width="10" stroke-linecap="round" opacity=".7"/><text x="186" y="40" font-size="10" fill="var(--ink)">finger in the</text><text x="186" y="52" font-size="10" fill="var(--ink)">sternal notch</text></g>';}
+ hands.innerHTML=h;
+}
+function tapAnim(){var p=hands.querySelector(".plexor"),r=hands.querySelector(".ripple");if(!p)return;p.classList.remove("go");r.classList.remove("go");void p.getBoundingClientRect();p.classList.add("go");r.classList.add("go");}
+
+/* ---------------- STETHOSCOPE ---------------- */
+var steth=document.getElementById("steth"),sPos={x:262,y:320},drag=false;
+function placeSteth(x,y){sPos={x:x,y:y};steth.setAttribute("transform","translate("+x+","+y+")");document.getElementById("tube").setAttribute("d","M0,-17 C0,-60 "+(150-x)*0.5+","+(-y*0.6)+" "+(150-x)+","+(-y-5));}
+function svgPt(e){var pt=torso.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(torso.getScreenCTM().inverse());}
+steth.addEventListener("touchstart",function(e){e.preventDefault();},{passive:false});
+steth.addEventListener("pointerdown",function(e){drag=true;steth.setPointerCapture(e.pointerId);steth.style.cursor="grabbing";e.stopPropagation();});
+steth.addEventListener("pointermove",function(e){if(!drag)return;var p=svgPt(e);placeSteth(p.x,p.y);});
+steth.addEventListener("pointercancel",function(){drag=false;});
+steth.addEventListener("pointerup",function(e){if(!drag)return;drag=false;steth.style.cursor="grab";var best=null,bd=1e9;ZONES.forEach(function(z){if(z.v!==S.view)return;var d=Math.hypot(z.x-sPos.x,z.y-sPos.y);if(d<bd){bd=d;best=z;}});
+ if(best&&bd<55)selectZone(best.id);else{S.steth=null;placeSteth(262,320);realign();updateCards();}});
+
+/* ---------------- UI ---------------- */
+function selectZone(id){
+ S.zone=id;var z=ZMAP[id];document.getElementById("zoneName").textContent=z.n;
+ if(S.tab==="perc"){S.visited.perc[id]=1;drawHands();tapAnim();if(ctx&&!muted)percSound(F(actual(),z,S.sev).perc);}
+ if(S.tab==="palp"){if(S.sub!=="fremitus"){S.sub="fremitus";renderSub();}S.visited.palp[id]=1;drawHands();if(ctx&&!muted)playVoice("frem",F(actual(),z,S.sev).fr);}
+ if(S.tab==="ausc"){S.steth=id;S.visited.ausc[id]=1;placeSteth(z.x,z.y);realign();if(S.vmode!=="breath")playVoiceMode();}
+ drawZones();updateCards();progress();
+}
+torso.addEventListener("click",function(e){var z=e.target.getAttribute&&e.target.getAttribute("data-z");if(z)selectZone(z);});
+function setView(v){S.view=v;$("viewF").classList.toggle("on",v==="f");$("viewB").classList.toggle("on",v==="b");show($("tFront"),v==="f");show($("tBack"),v==="b");
+ if(S.steth&&ZMAP[S.steth].v!==v){S.steth=null;placeSteth(262,320);realign();}
+ drawZones();drawHands();updateCards();}
+$("viewF").onclick=function(){setView("f");};$("viewB").onclick=function(){setView("b");};
+
+function setCond(c){S.cond=c;S.sev=(c==="effusion");$("sev").checked=S.sev;
+ document.querySelectorAll(".condbar .chip").forEach(function(b){b.classList.toggle("on",b.dataset.c===c);});
+ sevUI();buildLungs();resetCycle();drawHands();updateCards();meta();}
+function sevUI(){var c=S.cond;show($("sevWrap"),(c==="effusion"||c==="ptx")&&!S.quiz);$("sevLab").textContent=c==="effusion"?"Large effusion (mediastinal shift)":"Tension pneumothorax";}
+$("sev").onchange=function(){S.sev=this.checked;buildLungs();resetCycle();updateCards();meta();};
+(function(){var bar=document.querySelector(".condbar");ORDER.forEach(function(c){var b=document.createElement("button");b.className="chip"+(c==="normal"?" on":"");b.dataset.c=c;b.textContent=C[c].name;b.onclick=function(){setCond(c);};bar.appendChild(b);});})();
+$("cmpBtn").onclick=function(){S.cmp=!S.cmp;this.classList.toggle("on",S.cmp);show($("hearWrap"),S.cmp);S.hear="cond";$("hearCond").classList.add("on");$("hearNorm").classList.remove("on");buildLungs();resetCycle();};
+$("hearCond").onclick=function(){S.hear="cond";this.classList.add("on");$("hearNorm").classList.remove("on");resetCycle();updateCards();};
+$("hearNorm").onclick=function(){S.hear="normal";this.classList.add("on");$("hearCond").classList.remove("on");resetCycle();updateCards();};
+
+document.querySelectorAll("#tabs button").forEach(function(b){b.onclick=function(){setTab(b.dataset.t);};});
+function setTab(t){S.tab=t;document.querySelectorAll("#tabs button").forEach(function(x){x.classList.toggle("on",x.dataset.t===t);});
+ show(steth,t==="ausc");if(t==="ausc"){if(S.steth)placeSteth(ZMAP[S.steth].x,ZMAP[S.steth].y);else placeSteth(262,320);}
+ if(t==="insp")S.flags.insp=true;
+ if(t==="palp"&&!S.sub)S.sub="trachea";
+ if(t==="palp")applySub();
+ realign();renderSub();drawZones();drawHands();updateCards();progress();
+ $("tHint").textContent={insp:"Watch the chest move; compare both sides",palp:"Choose trachea, expansion or fremitus",perc:"Tap a zone to percuss",ausc:"Drag the stethoscope onto a zone (or tap a zone)"}[t];
+}
+function applySub(){if(S.sub==="expansion"){setView("b");S.flags.expansion=true;}else if(S.sub==="trachea"){setView("f");S.flags.trachea=true;}}
+function renderSub(){var el=$("sub"),h="";
+ if(S.tab==="palp")[["trachea","Trachea position"],["expansion","Chest expansion"],["fremitus","Vocal fremitus (tap zones)"]].forEach(function(x){h+='<button data-s="'+x[0]+'" class="'+(S.sub===x[0]?"on":"")+'">'+x[1]+'</button>';});
+ if(S.tab==="ausc"){h+='<button id="lsBtn" class="'+(S.listen?"on":"")+'">'+(S.listen?"⏸ Breath sounds on":"▶ Breath sounds off")+'</button>';
+  [["breath","Breathing"],["99","Say “99”"],["ee","Say “ee”"],["whisper","Whisper “1-2-3”"]].forEach(function(x){h+='<button data-v="'+x[0]+'" class="'+(S.vmode===x[0]?"on":"")+'">'+x[1]+'</button>';});}
+ el.innerHTML=h;
+ el.querySelectorAll("[data-s]").forEach(function(b){b.onclick=function(){S.sub=b.dataset.s;applySub();renderSub();drawHands();updateCards();progress();};});
+ el.querySelectorAll("[data-v]").forEach(function(b){b.onclick=function(){S.vmode=b.dataset.v;renderSub();realign();if(S.vmode!=="breath")playVoiceMode();updateCards();};});
+ var ls=$("lsBtn");if(ls)ls.onclick=function(){S.listen=!S.listen;renderSub();realign();};
+}
+function playVoiceMode(){if(!S.steth||!ctx||muted)return;var f=F(heardCond(),ZMAP[S.steth],S.sev);var lev=f.vr;if(S.vmode==="whisper"&&f.br==="bronch"&&lev==="ego")lev="ego";playVoice(S.vmode,lev);}
+
+function row(k,v,tip){return'<div class="row"><b>'+k+'</b><span>'+(tip?'<span class="tip" tabindex="0" data-tip="'+tip.replace(/"/g,"&quot;")+'">'+v+'</span>':v)+'</span></div>';}
+function updateCards(){
+ var c=heardCond(),find="",why="",z=S.zone?ZMAP[S.zone]:null,p=params(c),rr=Math.round(60/(p.ins+p.exp));
+ var hide=S.quiz&&!S.answered;
+ if(S.tab==="insp"){var I=INSP[c];
+  find='<h3>👁 Inspection</h3>'+row("Resp. rate","~"+rr+"/min")+row("I : E ratio","1 : "+(p.exp/p.ins).toFixed(1),"Normal is about 1:2. Expiration ≥2× inspiration (with an audible wheeze) suggests obstruction (COPD, asthma).")+row("Breathing",I[0])+row("Chest shape",I[1])+row("Movement",I[2],"Watch from the foot of the bed: the side that moves less is usually the diseased side.")+row("Accessory muscles",I[3])+row("Other",I[4]);
+  why='<h3>❓ Why?</h3><p>'+INSP_W[c]+'</p>';}
+ if(S.tab==="palp"){
+  if(S.sub==="trachea"){var tr=trachea(c,S.sev);find='<h3>✋ Trachea</h3>'+row("Position",tr==="central"?'<span class="ok">Central</span>':'<span class="danger">Shifted to the patient’s '+tr+'</span>')+row("Apex beat","Check it too: it shifts with the mediastinum")+'<p class="hint">Watch the trachea in the neck on the front view and the mediastinum in the lung view.</p>';why='<h3>❓ Why?</h3><p>'+TR_W[tr]+'</p>';}
+  else if(S.sub==="expansion"){var r=p.r*p.depth,l=p.l*p.depth;var d=function(x){return x>0.8?'<span class="ok">Normal</span>':x>0.45?"Mildly ↓":'<span class="danger">Markedly ↓</span>';};
+   find='<h3>✋ Chest expansion</h3>'+row("Right side",d(r))+row("Left side",d(l))+row("Symmetry",Math.abs(r-l)>0.2?'<span class="danger">Asymmetric: right ↓</span>':"Symmetrical")+'<p class="hint">Thumbs meet at the spine. Watch how far each thumb moves away from the midline as the patient breathes in.</p>';
+   why='<h3>❓ Why?</h3><p>'+(Math.abs(r-l)>0.2?"The side that moves less is the diseased side: consolidation, fluid, air or collapse stops that lung expanding.":r<0.8?"Both sides move less: a bilateral process (over-inflation in COPD/asthma, stiff lungs in fibrosis/oedema).":"Healthy lungs expand equally (normally ≥5 cm ⚠ at the lower ribs).")+'</p>';}
+  else{if(!z){find='<h3>✋ Vocal fremitus</h3><p>Tap a zone. The patient says “99” while you feel the vibration with the ulnar edge of your hand.</p>';why='<h3>❓ Why?</h3><p>Compare the same zone on both sides.</p>';}
+   else{var f=F(c,z,S.sev);find='<h3>✋ Vocal fremitus</h3>'+row("Zone",z.n)+row("Fremitus",FR_L[f.fr],FR_W[f.fr]);why='<h3>❓ Why?</h3><p>'+FR_W[f.fr]+'</p>';}}
+ }
+ if(S.tab==="perc"){if(!z){find='<h3>🥁 Percussion</h3><p>Tap a zone (front and back) and compare both sides at the same level.</p>';why='<h3>❓ Why?</h3><p>The note depends on what lies under the finger: air (resonant), too much air (hyper-resonant), solid (dull) or fluid (stony dull).</p>';}
+  else{var f2=F(c,z,S.sev);find='<h3>🥁 Percussion</h3>'+row("Zone",z.n)+row("Note",'<span class="'+(f2.perc==="res"?"ok":"danger")+'">'+PERC_L[f2.perc]+'</span>',PERC_W[f2.perc])+'<p class="hint">Tap the zone again to repeat the note.</p>';why='<h3>❓ Why?</h3><p>'+PERC_W[f2.perc]+'</p>';}}
+ if(S.tab==="ausc"){var zz=S.steth?ZMAP[S.steth]:null;
+  if(!zz){find='<h3>🩺 Auscultation</h3><p>Drag the stethoscope onto a zone, or tap a zone. Breath sounds play in sync with the breathing animation.</p>';why='<h3>❓ Why?</h3><p>Listen to inspiration and expiration at each zone, comparing both sides.</p>';}
+  else{var f3=F(c,zz,S.sev);var add=f3.add.length?f3.add.map(function(a){return'<span class="tip danger" tabindex="0" data-tip="'+ADD_W[a]+'">'+ADD_L[a]+'</span>';}).join(", "):'<span class="ok">None</span>';
+   find='<h3>🩺 Auscultation</h3>'+row("Zone",zz.n)+row("Breath sounds",BR_L[f3.br]+(f3.prol?" with prolonged expiration":""),BR_W[f3.br])+row("Added sounds",add)+row("Vocal resonance",VR_L[f3.vr],"Bronchophony: “99” loud and clear. Whispering pectoriloquy: whisper heard clearly. Egophony: “ee” sounds like “ay”. All mean the lung under the stethoscope is solid or compressed.")+'<p class="hint">Use “Say 99”, “Say ee” and “Whisper” to test vocal resonance.'+(ctx?"":" Turn on sound (top right) to hear it.")+'</p>';
+   why='<h3>❓ Why?</h3><p>'+f3.why+'</p>';}}
+ if(hide)why='<h3>❓ Why?</h3><p>🔒 The explanation is shown after you make your diagnosis.</p>';
+ $("findCard").innerHTML=find;$("whyCard").innerHTML=why;
+ var q="";if(S.tab==="perc"&&z)q="🥁 "+PERC_L[F(c,z,S.sev).perc];if(S.tab==="palp"&&S.sub==="fremitus"&&z)q="✋ Fremitus: "+FR_L[F(c,z,S.sev).fr];if(S.tab==="palp"&&S.sub==="trachea")q="✋ Trachea: "+trachea(c,S.sev);if(S.tab==="palp"&&S.sub==="expansion")q="✋ Watch the thumbs move apart";
+ if(S.tab==="ausc"&&S.steth){var fq=F(c,ZMAP[S.steth],S.sev);q="🩺 "+BR_L[fq.br]+(fq.prol?" + prolonged exp.":"")+(fq.add.length?" · "+fq.add.map(function(a){return ADD_L[a];}).join(", "):"");}
+ if(S.tab==="insp")q="👁 RR ~"+rr+"/min · "+INSP[c][2];$("quick").textContent=q;
+}
+function meta(){var c=heardCond(),p=params(c);var tr=trachea(c,S.sev);
+ $("meta").innerHTML='<span>RR ~'+Math.round(60/(p.ins+p.exp))+'/min</span><span>I:E 1:'+(p.exp/p.ins).toFixed(1)+'</span><span>Trachea: '+tr+'</span>'+(S.quiz?'':'<span>'+C[c].name+(c==="ptx"&&S.sev?" (tension)":c==="effusion"&&S.sev?" (large)":"")+'</span>');
+ var P=p.ins+p.exp;$("phIns").style.width=(p.ins/P*100)+"%";$("phExp").style.width=(p.exp/P*100)+"%";}
+function progress(){var n=function(o){return Object.keys(o).length;};var tot=3+14*3;var got=(S.flags.insp?1:0)+(S.flags.trachea?1:0)+(S.flags.expansion?1:0)+n(S.visited.palp)+n(S.visited.perc)+n(S.visited.ausc);
+ $("progBar").style.width=(got/tot*100)+"%";$("progTxt").textContent=got+" / "+tot+" steps";
+ var t=function(ok,l){return'<span>'+(ok?"✅":"⬜")+" "+l+'</span>';};
+ $("checklist").innerHTML=t(S.flags.insp,"Inspection")+t(S.flags.trachea,"Trachea")+t(S.flags.expansion,"Expansion")+t(n(S.visited.palp)>=4,"Fremitus "+n(S.visited.palp)+"/14")+t(n(S.visited.perc)>=6,"Percussion "+n(S.visited.perc)+"/14")+t(n(S.visited.ausc)>=6,"Auscultation "+n(S.visited.ausc)+"/14");}
+
+/* ---------------- QUIZ ---------------- */
+$("quizBtn").onclick=function(){S.quiz=!S.quiz;this.classList.toggle("on",S.quiz);document.body.classList.toggle("quizon",S.quiz);
+ if(S.quiz){if(S.cmp)$("cmpBtn").click();newCase();}else{S.answered=false;document.body.classList.remove("revealed");sevUI();buildLungs();resetCycle();updateCards();meta();}};
+function newCase(){var pool=ORDER.slice();S.qcond=pool[Math.floor(Math.random()*pool.length)];S.sev=(S.qcond==="effusion")||(S.qcond==="ptx"&&Math.random()<0.4);S.answered=false;
+ S.visited={palp:{},perc:{},ausc:{}};S.flags={insp:false,trachea:false,expansion:false};S.zone=null;S.steth=null;
+ document.body.classList.add("quizon");document.body.classList.remove("revealed");sevUI();buildLungs();resetCycle();setTab("insp");meta();
+ var h="";ORDER.forEach(function(c){h+='<button data-d="'+c+'">'+C[c].name+'</button>';});$("dx").innerHTML=h;
+ $("dx").querySelectorAll("button").forEach(function(b){b.onclick=function(){answer(b.dataset.d);};});
+ $("result").innerHTML='<span class="hint">Examine at least a few zones front and back, then choose.</span>';score();}
+function score(){$("score").textContent="Score: "+S.score+" / "+S.total;}
+function answer(d){if(S.answered)return;S.answered=true;S.total++;var a=S.qcond,ok=d===a;if(ok)S.score++;score();
+ document.body.classList.add("revealed");
+ var hd=["Expansion","Trachea","Fremitus","Percussion","Breath sounds","Added"];
+ var tbl='<table class="sum"><tr><th></th>'+hd.map(function(x){return"<th>"+x+"</th>";}).join("")+'</tr><tr><td><b>'+C[a].name+'</b></td>'+SUM[a].map(function(x){return"<td>"+x+"</td>";}).join("")+'</tr>'+(ok?'':'<tr><td>Your answer: '+C[d].name+'</td>'+SUM[d].map(function(x){return"<td>"+x+"</td>";}).join("")+'</tr>')+'</table>';
+ $("result").innerHTML=(ok?'<span class="ok">✅ Correct!</span> ':'<span class="danger">❌ Not quite.</span> ')+'It was <b>'+C[a].name+(a==="ptx"&&S.sev?" (tension)":a==="effusion"&&S.sev?" (large)":"")+'</b>. Internal view revealed above.'+tbl+'<p style="margin:6px 0 0">'+INSP_W[a]+'</p><button id="nextQ" class="big" style="margin-top:8px">Next patient ▶</button>';
+ if($("capA"))$("capA").textContent=C[a].name;meta();updateCards();
+ $("nextQ").onclick=function(){newCase();};
+}
+
+/* ---------------- LIBRARY ---------------- */
+var LIB=[["Resonant","perc","res"],["Hyper-resonant","perc","hyper"],["Dull","perc","dull"],["Stony dull","perc","stony"],
+ ["Vesicular",{br:"ves",add:[]}],["Bronchial",{br:"bronch",add:[]}],["Diminished",{br:"dim",add:[]}],["Prolonged expiration + wheeze",{br:"dim",prol:true,add:["wheeze"]},1],
+ ["Fine crackles",{br:"ves",add:["fine"]}],["Coarse crackles",{br:"ves",add:["coarse"]}],["Polyphonic wheeze",{br:"ves",prol:true,add:["polywheeze"]},1],["Pleural rub",{br:"ves",add:["rub"]}],["Stridor",{br:"absent",add:["stridor"]}],
+ ["Normal “99”","v","99","normal"],["Bronchophony “99”","v","99","inc"],["Normal “ee”","v","ee","normal"],["Egophony “ee→ay”","v","ee","ego"],["Whispering pectoriloquy","v","whisper","inc"]];
+(function(){var el=$("lib");LIB.forEach(function(L){var b=document.createElement("button");b.textContent="▶ "+L[0];b.onclick=function(){initAudio();if(!ctx)return;$("startOv").style.display="none";
+ if(L[1]==="perc")percSound(L[2]);else if(L[1]==="v")playVoice(L[2],L[3]);
+ else{if(libBus){try{libBus.disconnect();}catch(e){}}libBus=ctx.createGain();libBus.connect(master);var p=L[2]?{ins:1.0,exp:2.4}:{ins:1.5,exp:2.8};var f=Object.assign({prol:false},L[1]);
+  for(var k=0;k<2;k++)scheduleCycle(ctx.currentTime+0.05+k*(p.ins+p.exp),p,f,libBus);}};el.appendChild(b);});})();
+(function(){var hd=["Condition","Expansion","Trachea","Fremitus","Percussion","Breath sounds","Added sounds"];var h="<tr>"+hd.map(function(x){return"<th>"+x+"</th>";}).join("")+"</tr>";ORDER.forEach(function(c){h+="<tr><td><b>"+C[c].name+"</b></td>"+SUM[c].map(function(x){return"<td>"+x+"</td>";}).join("")+"</tr>";});$("sumTable").innerHTML=h;})();
+
+/* ---------------- CONTROLS ---------------- */
+function startSound(){initAudio();$("startOv").style.display="none";}
+$("startBtn").onclick=startSound;$("noSnd").onclick=function(){$("startOv").style.display="none";};
+$("sndBtn").onclick=function(){if(!ctx)startSound();else{ctx.resume();}};
+$("vol").oninput=function(){if(master)master.gain.value=+this.value*(muted?0:1);};
+$("muteBtn").onclick=function(){muted=!muted;this.textContent=muted?"Unmute":"Mute";this.classList.toggle("on",muted);if(master)master.gain.value=muted?0:+$("vol").value;if(muted)stopBuses();else realign();};
+if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.body.classList.add("dark");
+$("themeBtn").onclick=function(){document.body.classList.toggle("dark");};
+
+/* ---------------- SCOPE ---------------- */
+var cv=$("scope"),cx2=cv.getContext("2d"),tbuf=new Uint8Array(2048);
+function drawScope(){var W=cv.width,H=cv.height;cx2.fillStyle="#0d1a12";cx2.fillRect(0,0,W,H);cx2.strokeStyle="#1f3a2a";cx2.lineWidth=1;for(var i=1;i<6;i++){cx2.beginPath();cx2.moveTo(i*W/6,0);cx2.lineTo(i*W/6,H);cx2.stroke();}cx2.beginPath();cx2.moveTo(0,H/2);cx2.lineTo(W,H/2);cx2.stroke();
+ var peak=0;cx2.strokeStyle="#3dff8a";cx2.lineWidth=2;cx2.beginPath();
+ if(analyser){analyser.getByteTimeDomainData(tbuf);for(var j=0;j<tbuf.length;j++){var v=(tbuf[j]-128)/128;peak=Math.max(peak,Math.abs(v));var x=j/tbuf.length*W,y=H/2-v*H*1.6;if(j===0)cx2.moveTo(x,y);else cx2.lineTo(x,y);}}
+ else{cx2.moveTo(0,H/2);cx2.lineTo(W,H/2);}
+ cx2.stroke();$("scopeLab").textContent=!ctx?"sound off":peak<0.004?"silent":peak<0.05?"soft":peak<0.2?"moderate":"loud";}
+
+/* ---------------- LOOP ---------------- */
+var last=performance.now();
+function bval(cond,T){var p=params(cond),P=p.ins+p.exp;if(T<t0)return{b:0,ph:0,ins:true,P:P,p:p};var ph=(T-t0)%P;
+ if(ph<p.ins)return{b:0.5-0.5*Math.cos(Math.PI*ph/p.ins),ph:ph,ins:true,P:P,p:p};var x=(ph-p.ins)/p.exp;return{b:0.5+0.5*Math.cos(Math.PI*Math.min(1,x*1.15)),ph:ph,ins:false,P:P,p:p};}
+function loop(){
+ var tnow=performance.now(),dt=(tnow-last)/1000;last=tnow;var T=now();
+ var hc=heardCond(),B=bval(hc,T);
+ if(S.cmp){animLung("N","normal",bval("normal",T).b,dt);animLung("A",actual(),bval(actual(),T).b,dt);}else animLung("A",actual(),B.b,dt);
+ $("phCur").style.left=(B.ph/B.P*100)+"%";
+ var p=B.p,b=B.b,rx=p.r*p.depth,lx=p.l*p.depth;
+ if($("nipR")){$("nipR").setAttribute("cx",(114-7*b*rx).toFixed(1));$("nipL").setAttribute("cx",(186+7*b*lx).toFixed(1));}
+ var tb=$("tBody");if(tb)tb.setAttribute("transform","translate(150,200) scale("+(1+0.02*b*(rx+lx)/2).toFixed(4)+","+(1+0.006*b).toFixed(4)+") translate(-150,-200)");
+ var tr=trachea(hc,S.sev),tx=tr==="left"?8:tr==="right"?-8:0;var tg=$("trach");if(tg)tg.setAttribute("transform","translate("+tx+",0)");
+ if($("thL")){var gl=3+22*b*lx,gr=3+22*b*rx;$("thL").setAttribute("x2",150-gl);$("palmL").setAttribute("cx",96-gl+3);$("thL").setAttribute("x1",110-gl+3);$("thR").setAttribute("x2",150+gr);$("palmR").setAttribute("cx",204+gr-3);$("thR").setAttribute("x1",190+gr-3);
+  $("expTxt").textContent="L thumb moves "+(gl-3).toFixed(0)+" · R thumb moves "+(gr-3).toFixed(0);}
+ if(shouldListen()){var P=B.P;while(nextSched<T+0.3){if(nextSched>=T-0.02)scheduleCycle(nextSched,p,F(hc,ZMAP[S.steth],S.sev));nextSched+=P;}}
+ else{var P2=B.P;if(T>t0)nextSched=t0+Math.ceil((T-t0)/P2)*P2;}
+ if(ctx){buses=buses.filter(function(x){if(x.end<T){try{x.g.disconnect();}catch(e){}return false;}return true;});}
+ drawScope();requestAnimationFrame(loop);
+}
+
+/* ---------------- INIT ---------------- */
+setView("f");buildLungs();setTab("insp");meta();progress();score();placeSteth(262,320);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
